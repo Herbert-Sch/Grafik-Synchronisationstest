@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grafik-Sync Test – Seite 1 (Vollbild)</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      color: #fff;
+      font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Test pattern: row 1+4 = colors, row 2+3 = center gray with grayscale gradients */
+    .test-pattern {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr 1fr;
+    }
+    /* Row 1: RGB colors left to right */
+    .test-pattern .color-r { background: #ff0000; }
+    .test-pattern .color-g { background: #00ff00; }
+    .test-pattern .color-b { background: #0000ff; }
+    .test-pattern .color-c { background: #00ffff; }
+    .test-pattern .color-m { background: #ff00ff; }
+    .test-pattern .color-y { background: #ffff00; }
+    .test-pattern .color-w { background: #ffffff; }
+    .test-pattern .color-k { background: #000000; }
+    /* Row 4: RGB colors right to left (opposite) */
+    .test-pattern .color-rev { background: #ffffff; }
+    .test-pattern .color-rev2 { background: #ffff00; }
+    .test-pattern .color-rev3 { background: #ff00ff; }
+    .test-pattern .color-rev4 { background: #00ffff; }
+    .test-pattern .color-rev5 { background: #0000ff; }
+    .test-pattern .color-rev6 { background: #00ff00; }
+    .test-pattern .color-rev7 { background: #ff0000; }
+    .test-pattern .color-rev8 { background: #000000; }
+    /* Grayscale steps */
+    .test-pattern .gray-0 { background: #000; }
+    .test-pattern .gray-1 { background: #1a1a1a; }
+    .test-pattern .gray-2 { background: #333; }
+    .test-pattern .gray-3 { background: #4d4d4d; }
+    .test-pattern .gray-4 { background: #666; }
+    .test-pattern .gray-5 { background: #808080; }
+    .test-pattern .gray-6 { background: #999; }
+    .test-pattern .gray-7 { background: #b3b3b3; }
+    .test-pattern .gray-8 { background: #ccc; }
+    .test-pattern .gray-9 { background: #e6e6e6; }
+    .test-pattern .gray-10 { background: #fff; }
+
+    /* Center gray area - spans middle of rows 2+3, contains gradients + clock */
+    .center-gray-area {
+      grid-column: 2 / 8;
+      grid-row: 2 / 4;
+      background: #808080;
+      display: grid;
+      grid-template-rows: 1fr 1fr 1fr;
+      align-items: stretch;
+      justify-items: stretch;
+    }
+    /* Above clock: white to black */
+    .grayscale-top {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: row;
+    }
+    .grayscale-top > div { flex: 1; min-height: 100%; }
+    .gs-w2b-0 { background: #fff; }
+    .gs-w2b-1 { background: #e6e6e6; }
+    .gs-w2b-2 { background: #ccc; }
+    .gs-w2b-3 { background: #b3b3b3; }
+    .gs-w2b-4 { background: #999; }
+    .gs-w2b-5 { background: #808080; }
+    .gs-w2b-6 { background: #666; }
+    .gs-w2b-7 { background: #4d4d4d; }
+    .gs-w2b-8 { background: #333; }
+    .gs-w2b-9 { background: #1a1a1a; }
+    .gs-w2b-10 { background: #000; }
+    /* Below clock: black to white */
+    .grayscale-bottom {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: row;
+    }
+    .grayscale-bottom > div { flex: 1; min-height: 100%; }
+    .gs-b2w-0 { background: #000; }
+    .gs-b2w-1 { background: #1a1a1a; }
+    .gs-b2w-2 { background: #333; }
+    .gs-b2w-3 { background: #4d4d4d; }
+    .gs-b2w-4 { background: #666; }
+    .gs-b2w-5 { background: #808080; }
+    .gs-b2w-6 { background: #999; }
+    .gs-b2w-7 { background: #b3b3b3; }
+    .gs-b2w-8 { background: #ccc; }
+    .gs-b2w-9 { background: #e6e6e6; }
+    .gs-b2w-10 { background: #fff; }
+    .clock-zone { background: #808080; }
+
+    /* Center area - clock + spinner wrapper */
+    .center-area {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Spinner orbits around the clock - stays within viewport */
+    .clock-spinner-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: min(70vw, 70vh);
+      height: min(70vw, 70vh);
+    }
+
+    /* Fullscreen clock - centered */
+    .clock {
+      font-size: clamp(2.5rem, 12vw, 10rem);
+      font-weight: 300;
+      letter-spacing: 0.05em;
+      position: relative;
+      z-index: 1;
+      text-shadow: 0 0 20px rgba(0,0,0,0.8), 0 0 40px rgba(0,0,0,0.5),
+        0 1px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000;
+    }
+
+    /* Spinner - orbits around clock, dot with trailing tail */
+    .spinner-container {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .spinner {
+      position: absolute;
+      width: 24px;
+      height: min(35vw, 35vh);
+      top: 0;
+      left: 50%;
+      margin-left: -12px;
+      /* Dot at top, tail fades toward center; transform-origin at orbit center (bottom) */
+      transform-origin: 50% 100%;
+      transform: rotate(0deg);
+      background: linear-gradient(to bottom,
+        #fff 0%,
+        rgba(255, 255, 255, 0.9) 8%,
+        rgba(255, 255, 255, 0.5) 25%,
+        rgba(255, 255, 255, 0.2) 50%,
+        transparent 100%);
+      border-radius: 12px 12px 4px 4px;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Cross - fullscreen flash when spinner at top (thicker for visibility) */
+    .cross {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0;
+      transition: opacity 0.02s ease-out;
+    }
+    .cross::before,
+    .cross::after {
+      content: '';
+      position: absolute;
+      background: #fff;
+      box-shadow: 0 0 3px #000, 0 0 6px rgba(0, 0, 0, 0.5);
+    }
+    .cross::before {
+      left: 0;
+      top: 50%;
+      width: 100%;
+      height: 8px;
+      margin-top: -4px;
+    }
+    .cross::after {
+      top: 0;
+      left: 50%;
+      width: 8px;
+      height: 100%;
+      margin-left: -4px;
+    }
+
+    /* Audio activation hint - click to enable test tone */
+    .audio-hint {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.85);
+      color: #fff;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      font-size: 1rem;
+      z-index: 100;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    .audio-hint.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Test pattern: row 1+4 = colors, row 2+3 = center gray with grayscale + clock -->
+  <div class="test-pattern">
+    <!-- Row 1: RGB colors left to right -->
+    <div class="color-r" style="grid-column: 1; grid-row: 1;"></div>
+    <div class="color-g" style="grid-column: 2; grid-row: 1;"></div>
+    <div class="color-b" style="grid-column: 3; grid-row: 1;"></div>
+    <div class="color-c" style="grid-column: 4; grid-row: 1;"></div>
+    <div class="color-m" style="grid-column: 5; grid-row: 1;"></div>
+    <div class="color-y" style="grid-column: 6; grid-row: 1;"></div>
+    <div class="color-w" style="grid-column: 7; grid-row: 1;"></div>
+    <div class="color-k" style="grid-column: 8; grid-row: 1;"></div>
+    <!-- Row 2: left | center-gray-area | right -->
+    <div class="color-r side-cell" style="grid-column: 1; grid-row: 2;"></div>
+    <div class="center-gray-area">
+      <div class="grayscale-top">
+        <div class="gs-w2b-0"></div><div class="gs-w2b-1"></div><div class="gs-w2b-2"></div><div class="gs-w2b-3"></div>
+        <div class="gs-w2b-4"></div><div class="gs-w2b-5"></div><div class="gs-w2b-6"></div><div class="gs-w2b-7"></div>
+        <div class="gs-w2b-8"></div><div class="gs-w2b-9"></div><div class="gs-w2b-10"></div>
+      </div>
+      <div class="clock-zone"></div>
+      <div class="grayscale-bottom">
+        <div class="gs-b2w-0"></div><div class="gs-b2w-1"></div><div class="gs-b2w-2"></div><div class="gs-b2w-3"></div>
+        <div class="gs-b2w-4"></div><div class="gs-b2w-5"></div><div class="gs-b2w-6"></div><div class="gs-b2w-7"></div>
+        <div class="gs-b2w-8"></div><div class="gs-b2w-9"></div><div class="gs-b2w-10"></div>
+      </div>
+    </div>
+    <div class="color-g side-cell" style="grid-column: 8; grid-row: 2;"></div>
+    <div class="color-b side-cell" style="grid-column: 1; grid-row: 3;"></div>
+    <div class="color-m side-cell" style="grid-column: 8; grid-row: 3;"></div>
+    <!-- Row 4: RGB colors right to left -->
+    <div class="color-rev" style="grid-column: 1; grid-row: 4;"></div>
+    <div class="color-rev2" style="grid-column: 2; grid-row: 4;"></div>
+    <div class="color-rev3" style="grid-column: 3; grid-row: 4;"></div>
+    <div class="color-rev4" style="grid-column: 4; grid-row: 4;"></div>
+    <div class="color-rev5" style="grid-column: 5; grid-row: 4;"></div>
+    <div class="color-rev6" style="grid-column: 6; grid-row: 4;"></div>
+    <div class="color-rev7" style="grid-column: 7; grid-row: 4;"></div>
+    <div class="color-rev8" style="grid-column: 8; grid-row: 4;"></div>
+  </div>
+
+  <div class="center-area">
+    <div class="clock-spinner-wrapper">
+      <div class="clock" id="clock">00:00:00.000</div>
+      <div class="spinner-container">
+        <div class="spinner" id="spinner"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cross" id="cross"></div>
+
+  <!-- Audio activation hint - browsers require user interaction for sound -->
+  <div id="audio-hint" class="audio-hint">
+    Klicken zum Aktivieren des Testtons
+  </div>
+
+  <script src="sync.js"></script>
+  <script>
+    // -------------------------------------------------------------------------
+    // Test tone - plays at -6 dB when spinner reaches top (synchronized)
+    // AudioContext created on first user interaction (browser requirement)
+    // -------------------------------------------------------------------------
+    let audioContext = null;
+
+    function playBeep() {
+      if (!audioContext || audioContext.state !== 'running') return;
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      oscillator.frequency.value = 1000;
+      oscillator.type = 'sine';
+      gainNode.gain.value = 0.5;  // -6 dB
+      oscillator.start(audioContext.currentTime);
+      oscillator.stop(audioContext.currentTime + 0.05);  // 50 ms
+    }
+
+    async function enableAudio() {
+      if (audioContext) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioContext = new Ctx();
+      if (audioContext.state === 'suspended') {
+        await audioContext.resume();
+      }
+      playBeep();  // Immediate test beep for feedback
+      const hint = document.getElementById('audio-hint');
+      if (hint) hint.classList.add('hidden');
+    }
+
+    document.addEventListener('click', enableAudio, { once: true });
+    document.addEventListener('keydown', enableAudio, { once: true });
+    document.addEventListener('touchstart', enableAudio, { once: true });
+
+    // -------------------------------------------------------------------------
+    // Sync loop - clock, spinner, cross, beep all aligned
+    // -------------------------------------------------------------------------
+    const spinner = document.getElementById('spinner');
+    const cross = document.getElementById('cross');
+    const clock = document.getElementById('clock');
+
+    startSyncLoop({
+      clockElement: clock,
+      spinnerElement: spinner,
+      crossElement: cross,
+      onSecondTick: playBeep,
+    });
+  </script>
+</body>
+</html>
